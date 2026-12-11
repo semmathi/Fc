@@ -1,0 +1,19 @@
+DROP DATABASE IF EXISTS FoodExpressDB;
+CREATE DATABASE FoodExpressDB;
+USE FoodExpressDB;
+CREATE TABLE Customer(CustomerID INT AUTO_INCREMENT PRIMARY KEY, FirstName VARCHAR(50), LastName VARCHAR(50), Phone VARCHAR(20), Address VARCHAR(200));
+CREATE TABLE Restaurant(RestaurantID INT AUTO_INCREMENT PRIMARY KEY, Name VARCHAR(100), Cuisine VARCHAR(50), City VARCHAR(50), CapacityPerHour INT, Lat DOUBLE DEFAULT 13.05, Lon DOUBLE DEFAULT 80.25);
+CREATE TABLE MenuItem(ItemID INT AUTO_INCREMENT PRIMARY KEY, RestaurantID INT, ItemName VARCHAR(100), Price DECIMAL(10,2) CHECK (Price>=0), FOREIGN KEY(RestaurantID) REFERENCES Restaurant(RestaurantID));
+CREATE TABLE Rider(RiderID INT AUTO_INCREMENT PRIMARY KEY, FirstName VARCHAR(50), LastName VARCHAR(50), VehicleType VARCHAR(20), Status VARCHAR(20) DEFAULT 'Offline', Lat DOUBLE DEFAULT 13.05, Lon DOUBLE DEFAULT 80.25, AvailableSince DATETIME DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE `Order`(OrderID INT AUTO_INCREMENT PRIMARY KEY, CustomerID INT, RestaurantID INT, RiderID INT, OrderDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP, Status VARCHAR(20) DEFAULT 'Placed', TotalAmount DECIMAL(10,2), DeliveredAt DATETIME, EstimatedDeliveryAt DATETIME,
+ FOREIGN KEY(CustomerID) REFERENCES Customer(CustomerID), FOREIGN KEY(RestaurantID) REFERENCES Restaurant(RestaurantID), FOREIGN KEY(RiderID) REFERENCES Rider(RiderID));
+CREATE TABLE OrderItem(OrderItemID INT AUTO_INCREMENT PRIMARY KEY, OrderID INT, ItemID INT, Quantity INT CHECK (Quantity>0), FOREIGN KEY(OrderID) REFERENCES `Order`(OrderID) ON DELETE CASCADE, FOREIGN KEY(ItemID) REFERENCES MenuItem(ItemID));
+CREATE TABLE RestaurantPayout(PayoutID INT AUTO_INCREMENT PRIMARY KEY, RestaurantID INT NOT NULL, WeekStart DATE NOT NULL, WeekEnd DATE NOT NULL, OrderCount INT NOT NULL DEFAULT 0, GrossAmount DECIMAL(12,2) NOT NULL DEFAULT 0, PayoutAmount DECIMAL(12,2) NOT NULL DEFAULT 0, Status VARCHAR(20) NOT NULL DEFAULT 'GENERATED', GeneratedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_restaurant_week (RestaurantID, WeekStart), FOREIGN KEY(RestaurantID) REFERENCES Restaurant(RestaurantID));
+INSERT INTO Customer(FirstName,LastName,Phone,Address) WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<10) SELECT ELT(n,'Asha','Ravi','Meena','John','Divya','Karthik','Sara','Imran','Priya','Vikram'),'Kumar',CONCAT('90000000',10+n),CONCAT(n,' Main Road') FROM s;
+INSERT INTO Restaurant(Name,Cuisine,City,CapacityPerHour,Lat,Lon) WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<10) SELECT ELT(n,'Spice Hub','Dosa Corner','Pizza Point','Wok Way','Biryani House','Green Bowl','Burger Barn','Taco Town','Sweet Spot','Grill Yard'),ELT(n,'Indian','South Indian','Italian','Chinese','Mughlai','Healthy','American','Mexican','Dessert','BBQ'),'Chennai',20,13+n/100,80.2+n/200 FROM s;
+INSERT INTO MenuItem(RestaurantID,ItemName,Price) WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<20) SELECT (n-1)%10+1,CONCAT(IF(n<=10,'Special ','Combo '),n),80+n*10 FROM s;
+INSERT INTO Rider(FirstName,LastName,VehicleType,Status,Lat,Lon,AvailableSince) WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<10) SELECT CONCAT('Rider',n),'S',IF(n%2,'Bike','Scooter'),IF(n<=7,'Available','Offline'),13+n/90,80.2+n/180,NOW()-INTERVAL n*10 MINUTE FROM s;
+INSERT INTO `Order`(CustomerID,RestaurantID,RiderID,OrderDate,Status,TotalAmount,DeliveredAt) WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<100) SELECT (n*3)%10+1,(n-1)%10+1,n%10+1,NOW()-INTERVAL n DAY,'Delivered',0,NOW()-INTERVAL n DAY+INTERVAL 20+n%25 MINUTE FROM s;
+INSERT INTO OrderItem(OrderID,ItemID,Quantity) SELECT OrderID,RestaurantID,1+OrderID%3 FROM `Order`;
+INSERT INTO OrderItem(OrderID,ItemID,Quantity) SELECT OrderID,RestaurantID+10,1 FROM `Order`;
+UPDATE `Order` o SET TotalAmount=(SELECT SUM(i.Quantity*m.Price) FROM OrderItem i JOIN MenuItem m USING(ItemID) WHERE i.OrderID=o.OrderID);
